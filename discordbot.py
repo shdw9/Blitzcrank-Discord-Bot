@@ -2,6 +2,22 @@ from bs4 import BeautifulSoup
 from PIL import Image, ImageDraw, ImageFont
 import discord, cassiopeia as cass, datetime, asyncio, requests, roleidentification, random, json, traceback, os, time
 
+OPGG_HEADERS = {
+    'authority': 'op.gg',
+    'accept': 'application/json, text/plain, */*',
+    'accept-language': 'en-US,en;q=0.9',
+    'origin': 'https://www.op.gg',
+    'referer': 'https://www.op.gg/',
+    'sec-ch-ua': '"Not_A Brand";v="99", "Brave";v="109", "Chromium";v="109"',
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Windows"',
+    'sec-fetch-dest': 'empty',
+    'sec-fetch-mode': 'cors',
+    'sec-fetch-site': 'same-site',
+    'sec-gpc': '1',
+    'user-agent': userAgent,
+}
+
 JSON_PATH = "leagueData.json"
 
 # List of summoners to monitor
@@ -76,7 +92,8 @@ async def getSummoner(summoner):
             summonerData = requests.get(f"https://na1.api.riotgames.com/lol/summoner/v4/summoners/by-name/{summoner}?api_key={riotAPI}",timeout=10).json()
             if "name" in summonerData:
                 return summonerData
-        except:
+        except Exception as e:
+            print(f"[BLITZCRANK] Error: {e}")
             pass
     return {}
 
@@ -88,8 +105,8 @@ async def getTftSummoner(summoner):
             summonerData = requests.get(f"https://na1.api.riotgames.com/tft/summoner/v1/summoners/by-name/{summoner}?api_key={tftApi}",timeout=10).json()
             if "name" in summonerData:
                 return summonerData
-        except:
-            pass
+        except Exception as e:
+            print(f"[BLITZCRANK] Error: {e}")
     return {}
 
 # RIOT API - check to see if player is in game
@@ -99,8 +116,8 @@ async def isPlaying(summonerId):
         try:
             results = requests.get(f"https://na1.api.riotgames.com/lol/spectator/v4/active-games/by-summoner/{summonerId}?api_key={riotAPI}",timeout=10)
             return [False, None] if results.status_code != 200 else [True, results.json()]
-        except:
-            pass
+        except Exception as e:
+            print(f"[BLITZCRANK] Error: {e}")
     return [False, None]
 
 # RIOT API - retrieve player's ranked information
@@ -110,8 +127,8 @@ async def getRiftEntries(summonerId):
         try:
             results = requests.get(f"https://na1.api.riotgames.com/lol/league/v4/entries/by-summoner/{summonerId}?api_key={riotAPI}",timeout=10).json()
             return results
-        except:
-            pass
+        except Exception as e:
+            print(f"[BLITZCRANK] Error: {e}")
     print(f"[BLITZCRANK] Could not get the ranked entries for {summonerId}")
     return {}
 
@@ -122,8 +139,8 @@ async def getTftEntries(summonerId):
         try:
             results = requests.get("https://na1.api.riotgames.com/tft/league/v1/entries/by-summoner/" + summonerId + "?api_key=" + tftApi,timeout=10).json()
             return results
-        except:
-            pass
+        except Exception as e:
+            print(f"[BLITZCRANK] Error: {e}")
     print(f"[BLITZCRANK] Could not get the tft ranked entries for {summonerId}")
     return {}
 
@@ -135,7 +152,8 @@ async def getMatchData(matchId):
             matchResults = requests.get(f"https://americas.api.riotgames.com/lol/match/v5/matches/NA1_{matchId}?api_key={riotAPI}",timeout=10)
             if matchResults.status_code == 200:
                 return [True,matchResults.json()]
-        except:
+        except Exception as e:
+            print(f"[BLITZCRANK] Error: {e}")
             pass
     return [False,None]
 
@@ -161,9 +179,10 @@ async def getHighestRank(summoner):
                 try:
                     r = requests.get(f"https://na1.api.riotgames.com/lol/league/v4/entries/by-summoner/{summonerId}?api_key={riotAPI}").json()
                     break
-                except:
+                except Exception as e:
                     await asyncio.sleep(5)
-                    pass
+                    print(f"[BLITZCRANK] Error: {e}")
+                
             else:
                 print("[BLITZCRANK] Timed out getting highest rank for " + summoner)
                 return "?"
@@ -189,76 +208,36 @@ async def getHighestRank(summoner):
         else:
             return highestTier[0] + str(romanToInt(highestRank))
         
-    except:
+    except Exception as e:
+        print(f"[BLITZCRANK] Error: {e}")
         return "?"
 
 # update opgg profile
 async def opUpdate(summonerId):
-    headers = {
-        'authority': 'op.gg',
-        'accept': 'application/json, text/plain, */*',
-        'accept-language': 'en-US,en;q=0.9',
-        'origin': 'https://www.op.gg',
-        'referer': 'https://www.op.gg/',
-        'sec-ch-ua': '"Not_A Brand";v="99", "Brave";v="109", "Chromium";v="109"',
-        'sec-ch-ua-mobile': '?0',
-        'sec-ch-ua-platform': '"Windows"',
-        'sec-fetch-dest': 'empty',
-        'sec-fetch-mode': 'cors',
-        'sec-fetch-site': 'same-site',
-        'sec-gpc': '1',
-        'user-agent': userAgent,
-    }
+
     print(f"[BLITZCRANK] Updating OP.GG for {summonerId} ...")
     await asyncio.sleep(15)
-    requests.post(f"https://op.gg/api/v1.0/internal/bypass/summoners/na/{summonerId}/renewal",headers=headers)
+    requests.post(f"https://op.gg/api/v1.0/internal/bypass/summoners/na/{summonerId}/renewal",headers=OPGG_HEADERS)
     print(f"[BLITZCRANK] Updated OP.GG for {summonerId}.")
     await asyncio.sleep(5)
 
 # retrieve summoner's opgg profile data
 async def opProfile(summonerName):
-    headers = {
-        'authority': 'op.gg',
-        'accept': 'application/json, text/plain, */*',
-        'accept-language': 'en-US,en;q=0.9',
-        'origin': 'https://www.op.gg',
-        'referer': 'https://www.op.gg/',
-        'sec-ch-ua': '"Not_A Brand";v="99", "Brave";v="109", "Chromium";v="109"',
-        'sec-ch-ua-mobile': '?0',
-        'sec-ch-ua-platform': '"Windows"',
-        'sec-fetch-dest': 'empty',
-        'sec-fetch-mode': 'cors',
-        'sec-fetch-site': 'same-site',
-        'sec-gpc': '1',
-        'user-agent': userAgent,
-    }
+
     try:
-        a = requests.get(f"https://www.op.gg/summoners/na/{summonerName}",headers=headers)
+        a = requests.get(f"https://www.op.gg/summoners/na/{summonerName}",headers=OPGG_HEADERS)
         soup = BeautifulSoup(a.text,"html.parser")
         opgg = json.loads(soup.find_all("script",id="__NEXT_DATA__")[0].text)
         return opgg["props"]["pageProps"]["data"]
-    except:
+    except Exception as e:
+        print(f"[BLITZCRANK] Error: {e}")
         return {}
 
 # retrieve opgg matches from profile
 async def opMatches(summonerId, matchDuration, riotParticipants):
-    headers = {
-        'authority': 'op.gg',
-        'accept': 'application/json, text/plain, */*',
-        'accept-language': 'en-US,en;q=0.9',
-        'origin': 'https://www.op.gg',
-        'referer': 'https://www.op.gg/',
-        'sec-ch-ua': '"Not_A Brand";v="99", "Brave";v="109", "Chromium";v="109"',
-        'sec-ch-ua-mobile': '?0',
-        'sec-ch-ua-platform': '"Windows"',
-        'sec-fetch-dest': 'empty',
-        'sec-fetch-mode': 'cors',
-        'sec-fetch-site': 'same-site',
-        'sec-gpc': '1',
-        'user-agent': userAgent,
-    }
+
     await asyncio.sleep(5)
-    matches = json.loads(requests.get(f"https://op.gg/api/v1.0/internal/bypass/games/na/summoners/{summonerId}?&limit=20&hl=en_US&game_type=total",headers=headers).text)
+    matches = json.loads(requests.get(f"https://op.gg/api/v1.0/internal/bypass/games/na/summoners/{summonerId}?&limit=20&hl=en_US&game_type=total",headers=OPGG_HEADERS).text)
     rgParticipants = []
     for x in riotParticipants:
         rgParticipants.append(x["summonerName"].strip())
@@ -307,21 +286,7 @@ async def opScores(match):
 # check to see if there is a live game on opgg
 async def opLiveGame(opId):
     try:
-        headers = {
-            'authority': 'op.gg',
-            'accept': 'application/json, text/plain, */*',
-            'accept-language': 'en-US,en;q=0.5',
-            'origin': 'https://www.op.gg',
-            'referer': 'https://www.op.gg/',
-            'sec-ch-ua': '"Chromium";v="112", "Brave";v="112", "Not:A-Brand";v="99"',
-            'sec-ch-ua-mobile': '?0',
-            'sec-ch-ua-platform': '"Windows"',
-            'sec-fetch-dest': 'empty',
-            'sec-fetch-mode': 'cors',
-            'sec-fetch-site': 'same-site',
-            'sec-gpc': '1',
-            'user-agent': userAgent,
-        }
+    
 
         params = {
             'hl': 'en_US',
@@ -330,37 +295,23 @@ async def opLiveGame(opId):
         response = requests.get(
             f'https://op.gg/api/v1.0/internal/bypass/spectates/na/{opId}',
             params=params,
-            headers=headers,
+            headers=OPGG_HEADERS,
         )
 
         if response.status_code == 200:
             return [True, response.json()["data"]["game_id"]]
         else:
             return [False, None]
-    except:
+    except Exception as e:
+        print(f"[BLITZCRANK] Error in opLiveGame: {e}")
         return [False,None]
 
 # get spectate script from opgg
 async def opSpectate(opGameId):
-    headers = {
-        'authority': 'op.gg',
-        'accept': 'application/json, text/plain, */*',
-        'accept-language': 'en-US,en;q=0.5',
-        'origin': 'https://www.op.gg',
-        'referer': 'https://www.op.gg/',
-        'sec-ch-ua': '"Chromium";v="112", "Brave";v="112", "Not:A-Brand";v="99"',
-        'sec-ch-ua-mobile': '?0',
-        'sec-ch-ua-platform': '"Windows"',
-        'sec-fetch-dest': 'empty',
-        'sec-fetch-mode': 'cors',
-        'sec-fetch-site': 'same-site',
-        'sec-gpc': '1',
-        'user-agent': userAgent,
-    }
-
+    
     response = requests.get(
         f'https://op.gg/api/v1.0/internal/bypass/spectates/na/records/{opGameId}',
-        headers=headers,
+        headers=OPGG_HEADERS,
     )
 
     macScript = response.json()["data"]["mac_script"]
@@ -369,11 +320,15 @@ async def opSpectate(opGameId):
     return {"mac":macScript,"windows":windowsScript}
 
 # parses a queue ID to queue type name
+QUEUE_DATA = requests.get(
+    "https://static.developer.riotgames.com/docs/lol/queues.json"
+).json()
+
 async def parseQueue(queue):
-    for q in requests.get("https://static.developer.riotgames.com/docs/lol/queues.json").json():
-        if (queue == q["queueId"]):
-            queueType = q["description"]
-            return queueType.replace("games","").replace("5v5","")
+    for q in QUEUE_DATA:
+        if queue == q["queueId"]:
+            return q["description"].replace("games","").replace("5v5","")
+    return "Unknown Queue"
 
 # download an image from url and return file location
 def downloadImage(url):
@@ -475,7 +430,7 @@ async def background_task():
 
 # return discord msg object by id
 async def getDiscordMessage(msgId):
-    messages = await bot.get_channel(int(channelId)).history(limit=30).flatten()
+    messages = [msg async for msg in bot.get_channel(int(channelId)).history(limit=30)]
     for x in messages:
         if x.id == int(msgId):
             return x
@@ -543,8 +498,8 @@ async def checkRiftLp(summoner):
                 await bot.get_channel(int(channelId)).send(embed=embed)
 
             leagueData["players"][name]["riftLp"][queue] = {"leaguePoints":leaguePoints,"rank": currentRank.strip()}
-    except:
-        pass
+    except Exception as e:
+        print(f"[BLITZCRANK] Error: {e}")
 
     writeData()
 
@@ -806,7 +761,8 @@ async def isPlayerPlaying(summoner):
             rank = ""
             try:
                 rank = await getHighestRank(blueParticipants.summoner.name)
-            except:
+            except Exception as e:
+                print(f"[BLITZCRANK] Error: {e}")
                 pass
             blueTeam[blueParticipants.summoner.name.strip()] = {"role":"","champ":championDatabase["keys"][str(blueParticipants.champion.id)],"champId": blueParticipants.champion.id,"rank":rank}
             blueChampions.append(blueParticipants.champion.id)
@@ -827,7 +783,8 @@ async def isPlayerPlaying(summoner):
             rank = ""
             try:
                 rank = await getHighestRank(redParticipants.summoner.name)
-            except:
+            except Exception as e:
+                print(f"[BLITZCRANK] Error: {e}")
                 pass
             redTeam[redParticipants.summoner.name.strip()] = {"role":"","champ":championDatabase["keys"][str(redParticipants.champion.id)],"champId": redParticipants.champion.id,"rank":rank}
             redChampions.append(redParticipants.champion.id)
