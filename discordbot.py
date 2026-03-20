@@ -1,6 +1,8 @@
 from bs4 import BeautifulSoup
 from PIL import Image, ImageDraw, ImageFont
-import discord, cassiopeia as cass, datetime, asyncio, requests, roleidentification, random, json, traceback, os, time
+from dotenv import load_dotenv
+load_dotenv()
+import discord, datetime, asyncio, requests, roleidentification, random, json, traceback, os, time
 
 JSON_PATH = "leagueData.json"
 
@@ -8,16 +10,10 @@ JSON_PATH = "leagueData.json"
 watchedSummoners = ['Sacred Sword']
 
 # [REQUIRED] Riot Developer API Key
-riotAPI = ""
-
-# [OPTIONAL] TFT API Key
-tftApi = ""
-
-# Discord Bot Token
-botToken = ""
-
-# Discord Channel ID to get messages
-channelId = ""
+riotAPI = os.environ.get("RIOT_API_KEY", "")
+tftApi = os.environ.get("TFT_API_KEY", "")
+botToken = os.environ.get("DISCORD_TOKEN", "")
+channelId = os.environ.get("CHANNEL_ID", "")
 
 # User Agent (for scraping op.gg data)
 userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36"
@@ -56,7 +52,6 @@ def writeData():
 latestVersion = requests.get("https://ddragon.leagueoflegends.com/realms/na.json").json()["v"]
 championDatabase = requests.get(f"https://ddragon.leagueoflegends.com/cdn/{latestVersion}/data/en_US/championFull.json").json()
 champion_roles = roleidentification.pull_data()
-cass.set_riot_api_key(riotAPI)
 
 # bot rate limiter to prevent api spam
 apiLastAccessed = time.time()
@@ -298,9 +293,7 @@ async def opScores(match):
         scores[name] = emojis[opscore]
     if redWin:
         scores[red] = ":star:"
-        scores[blue] = ":star:"
     else:
-        scores[red] = ":star:"
         scores[blue] = ":star:"
     return scores
 
