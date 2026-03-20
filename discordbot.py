@@ -298,9 +298,7 @@ async def opScores(match):
         scores[name] = emojis[opscore]
     if redWin:
         scores[red] = ":star:"
-        scores[blue] = ":star:"
     else:
-        scores[red] = ":star:"
         scores[blue] = ":star:"
     return scores
 
