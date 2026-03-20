@@ -5,7 +5,7 @@ import discord, cassiopeia as cass, datetime, asyncio, requests, roleidentificat
 JSON_PATH = "leagueData.json"
 
 # List of summoners to monitor
-watchedSummoners = ['Sacred Sword']
+watchedSummoners = ['Sacred Sword#NA1']  # now Riot ID format
 
 # [REQUIRED] Riot Developer API Key
 riotAPI = ""
@@ -69,17 +69,33 @@ async def rateLimiter():
         apiLastAccessed = current
 
 # RIOT API - get summoner profile
-async def getSummoner(summoner):
+async def getSummoner(riotId):
+    """riotId format: 'gameName#tagLine' e.g. 'Sacred Sword#NA1'"""
+    try:
+        gameName, tagLine = riotId.split("#", 1)
+    except ValueError:
+        print(f"[BLITZCRANK] Invalid Riot ID format: {riotId}. Use 'gameName#tagLine'")
+        return {}
     await rateLimiter()
-    for x in range(20):
-        try:
-            summonerData = requests.get(f"https://na1.api.riotgames.com/lol/summoner/v4/summoners/by-name/{summoner}?api_key={riotAPI}",timeout=10).json()
-            if "name" in summonerData:
-                return summonerData
-        except:
-            pass
-    return {}
-
+    try:
+        account = requests.get(
+            f"https://americas.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}?api_key={riotAPI}",
+            timeout=10
+        ).json()
+        if "puuid" not in account:
+            print(f"[BLITZCRANK] Could not find account for {riotId}")
+            return {}
+        summoner = requests.get(
+            f"https://na1.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/{account['puuid']}?api_key={riotAPI}",
+            timeout=10
+        ).json()
+        summoner["puuid"] = account["puuid"]
+        summoner["gameName"] = account["gameName"]
+        summoner["tagLine"] = account["tagLine"]
+        return summoner
+    except Exception as e:
+        print(f"[BLITZCRANK] getSummoner error for {riotId}: {e}")
+        return {}
 # TFT API - get tft profile
 async def getTftSummoner(summoner):
     await rateLimiter()
@@ -97,7 +113,7 @@ async def isPlaying(summonerId):
     await rateLimiter()
     for x in range(10):
         try:
-            results = requests.get(f"https://na1.api.riotgames.com/lol/spectator/v4/active-games/by-summoner/{summonerId}?api_key={riotAPI}",timeout=10)
+            results = requests.get(f"https://na1.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/{summonerId}?api_key={riotAPI}",timeout=10)
             return [False, None] if results.status_code != 200 else [True, results.json()]
         except:
             pass
@@ -261,7 +277,7 @@ async def opMatches(summonerId, matchDuration, riotParticipants):
     matches = json.loads(requests.get(f"https://op.gg/api/v1.0/internal/bypass/games/na/summoners/{summonerId}?&limit=20&hl=en_US&game_type=total",headers=headers).text)
     rgParticipants = []
     for x in riotParticipants:
-        rgParticipants.append(x["summonerName"].strip())
+        rgParticipants.append(x.get("riotIdGameName", x.get("summonerName", "")).strip())
     for match in matches["data"]:
         if match["game_length_second"] == matchDuration:
             opGGParticipants = []
