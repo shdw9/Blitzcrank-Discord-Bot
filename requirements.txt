@@ -1,6 +1,6 @@
 beautifulsoup4
 py-cord
-cassiopeia
+python-dotenv
 datetime
 asyncio
 random
